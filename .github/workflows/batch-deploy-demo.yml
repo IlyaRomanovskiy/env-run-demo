@@ -1,0 +1,51 @@
+name: Batch Deploy (demo)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "2 applications x 2 servers, pinned commits resolved"
+  gate_1:
+    name: Approve server 1
+    needs: plan
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - run: echo "Approved server-1 - it must be out of the load balancer before this deploy."
+  deploy_1:
+    name: demo-app-1 → server-1
+    needs: gate_1
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 15 && echo "deployed demo-app-1 to server-1"
+  deploy_1b:
+    name: demo-app-2 → server-1
+    needs: deploy_1
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 10 && echo "deployed demo-app-2 to server-1"
+  gate_2:
+    name: Approve server 2
+    needs: deploy_1b
+    if: ${{ needs.deploy_1b.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment: prod
+    steps:
+      - run: echo "Approved server-2 - it must be out of the load balancer before this deploy."
+  deploy_2:
+    name: demo-app-1 → server-2
+    needs: gate_2
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 15 && echo "deployed demo-app-1 to server-2"
+  report:
+    name: Report
+    needs: [plan, deploy_1, deploy_1b, deploy_2]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "summary card posted"
